@@ -292,10 +292,15 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(),
                                 Message::Close(c) => {
                                     log(&format!("session {kind} {target} close: {c:?}"));
-                                    if format!("{c:?}").contains("API key not valid") {
+                                    let close_dbg = format!("{c:?}");
+                                    if close_dbg.contains("API key not valid") {
                                         lines.lock().unwrap().status =
                                             "API key không đúng: kiểm tra lại key.txt, dán key Gemini từ AI Studio".into();
                                         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                                    } else if close_dbg.contains("exceeded your current quota") {
+                                        lines.lock().unwrap().status =
+                                            "Hết hạn mức Gemini free, chờ 1 phút app tự nối lại".into();
+                                        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
                                     }
                                     break;
                                 }
