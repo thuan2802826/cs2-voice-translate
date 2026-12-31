@@ -333,10 +333,91 @@ fn start_mic(tx: broadcast::Sender<Vec<u8>>) -> Result<cpal::Stream, String> {
     start_capture(tx, false)
 }
 
-/// Tiếng trong game: bắt loopback từ thiết bị phát mặc định (WASAPI).
-/// Chỉ dịch giọng anh + giọng game, không nguồn nào khác.
-fn start_game_audio(tx: broadcast::Sender<Vec<u8>>) -> Result<cpal::Stream, String> {
-    start_capture(tx, true)
+fn find_cs2_pid() -> Option<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut pid = None;
+        if Process32FirstW(snap, &mut entry).is_ok() {
+            loop {
+                let name = String::from_utf16_lossy(
+                    &entry.szExeFile[..entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len())],
+                );
+                if name.eq_ignore_ascii_case("cs2.exe") {
+                    pid = Some(entry.th32ProcessID);
+                    break;
+                }
+                if Process32NextW(snap, &mut entry).is_err() { break; }
+            }
+        }
+        let _ = windows::Win32::Foundation::CloseHandle(snap);
+        pid
+    }
+}
+
+/// Tiếng trong game: CHỈ bắt tiếng của riêng tiến trình cs2.exe
+/// (WASAPI process loopback), không nghe Discord/Spotify/Chrome hay app nào khác.
+/// CS2 chưa mở thì chờ, mở rồi tự bắt; CS2 tắt/mở lại thì tự bắt lại theo PID mới.
+fn start_game_audio(tx: broadcast::Sender<Vec<u8>>) {
+    std::thread::spawn(move || loop {
+        let Some(pid) = find_cs2_pid() else {
+            app_log("game audio: chua thay cs2.exe, cho game mo (chi nghe tieng CS2)");
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            continue;
+        };
+        app_log(&format!("game audio: bat tieng rieng cs2.exe pid={pid}"));
+        if let Err(e) = capture_cs2_audio(pid, &tx) {
+            app_log(&format!("game audio loi: {e}"));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    });
+}
+
+fn capture_cs2_audio(pid: u32, tx: &broadcast::Sender<Vec<u8>>) -> Result<(), String> {
+    use std::collections::VecDeque;
+    wasapi::initialize_mta().ok().map_err(|e| e.to_string())?;
+    // Xin thẳng 16kHz mono float, autoconvert của WASAPI tự đổi từ format game.
+    let format = wasapi::WaveFormat::new(32, 32, &wasapi::SampleType::Float, 16000, 1, None);
+    let blockalign = format.get_blockalign() as usize;
+    let mut client = wasapi::AudioClient::new_application_loopback_client(pid, true)
+        .map_err(|e| e.to_string())?;
+    let mode = wasapi::StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: 0 };
+    client.initialize_client(&format, &wasapi::Direction::Capture, &mode)
+        .map_err(|e| e.to_string())?;
+    let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
+    let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
+    client.start_stream().map_err(|e| e.to_string())?;
+    app_log("game audio: dang nghe rieng CS2");
+    let mut queue: VecDeque<u8> = VecDeque::new();
+    loop {
+        if find_cs2_pid() != Some(pid) {
+            let _ = client.stop_stream();
+            return Err("cs2.exe da tat/doi pid".into());
+        }
+        let frames = capture.get_next_packet_size().map_err(|e| e.to_string())?.unwrap_or(0);
+        if frames > 0 {
+            capture.read_from_device_to_deque(&mut queue).map_err(|e| e.to_string())?;
+        }
+        // Gom 100ms = 1600 mẫu mono 16k rồi gửi, lọc chunk quá nhỏ.
+        while queue.len() >= blockalign * 1600 {
+            let mut samples = Vec::with_capacity(1600);
+            for _ in 0..1600 {
+                let b: Vec<u8> = queue.drain(..blockalign).collect();
+                samples.push(f32::from_le_bytes([b[0], b[1], b[2], b[3]]).clamp(-1.0, 1.0));
+            }
+            emit_pcm(tx, &samples, 0.004);
+        }
+        if event.wait_for_event(1000).is_err() && frames == 0 {
+            continue;
+        }
+    }
 }
 
 fn start_capture(tx: broadcast::Sender<Vec<u8>>, game: bool) -> Result<cpal::Stream, String> {
@@ -465,7 +546,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             LRESULT(0)
         }
         WM_HOTKEY => {
-            if w.0 as i32 == HOTKEY_ID {
+            if w.0 as i32 == HOTKEY_QUIT_ID {
+                app_log("thoat bang Ctrl+Shift+Q");
+                PostQuitMessage(0);
+            } else if w.0 as i32 == HOTKEY_ID {
                 toggle_quick();
             } else if w.0 as i32 == HOTKEY_CHAT_ID {
                 toggle_chat_lock();
@@ -489,6 +573,7 @@ static CHAT_LOCKED: Mutex<bool> = Mutex::new(true);
 static CHAT_FONT: Mutex<i32> = Mutex::new(19);
 static CHAT_ALPHA: Mutex<u8> = Mutex::new(165);
 const HOTKEY_CHAT_ID: i32 = 2;
+const HOTKEY_QUIT_ID: i32 = 9;
 const HOTKEY_INPLACE_ID: i32 = 3;
 const HOTKEY_INPLACE_F8_ID: i32 = 4;
 /// Nhớ bản dịch câu đã dịch tại chỗ, câu lặp lại hiện ngay không chờ mạng.
@@ -1252,10 +1337,8 @@ fn main() {
         // Tiếng game (đồng đội nói tiếng gì cũng dịch Việt/Anh/Trung+pinyin).
         let (gtx, _) = broadcast::channel::<Vec<u8>>(64);
         if game_voice {
-            match start_game_audio(gtx.clone()) {
-                Ok(stream) => { log("game audio loopback started"); std::mem::forget(stream); }
-                Err(e) => log(&format!("game audio error: {e}")),
-            }
+            start_game_audio(gtx.clone());
+            log("game audio: chi nghe rieng cs2.exe");
         }
         let rt = tokio::runtime::Runtime::new().unwrap();
         let l1 = lines.clone(); let k1 = key.clone(); let r1 = tx.subscribe();
@@ -1365,6 +1448,8 @@ fn main() {
             app_log(&format!("khung chat kieu Echo: {cw}x{ch} tai ({cox},{cy}), Ctrl+Shift+O khoa/mo khoa"));
 
             use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
+        let _ = RegisterHotKey(hwnd, HOTKEY_QUIT_ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x51);
+        app_log("thoat app: Ctrl+Shift+Q");
             match RegisterHotKey(hwnd, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x54) {
                 Ok(()) => app_log("go nhanh: Ctrl+Shift+T san sang"),
                 Err(e) => app_log(&format!("go nhanh: dang ky Ctrl+Shift+T loi: {e}")),
