@@ -531,14 +531,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             // Dòng mic luôn hiện nguyên văn anh đã nói để kiểm tra nghe nhầm.
             let vi_row = if vi.is_empty() { status.clone() } else { format!("Anh nói: {vi}") };
             let mut rows: Vec<(&str, COLORREF, i32)> = vec![
-                (&vi_row, COLORREF(0x00C7C7C7), 20),
-                (&en, COLORREF(0x00FFFFFF), 26),
-                (&zh, COLORREF(0x00A8E9FF), 26),
-                (&py, COLORREF(0x008FD8FF), 20),
-                (&game_vi_row, COLORREF(0x0060D8FF), 20),
-                (&game_en, COLORREF(0x00E0E0E0), 18),
-                (&game_zh, COLORREF(0x00A8E9FF), 18),
-                (&game_py, COLORREF(0x008FD8FF), 16),
+                (&vi_row, COLORREF(0x00C7C7C7), 16),
+                (&en, COLORREF(0x00FFFFFF), 19),
+                (&zh, COLORREF(0x00A8E9FF), 19),
+                (&py, COLORREF(0x008FD8FF), 15),
+                (&game_vi_row, COLORREF(0x0060D8FF), 16),
+                (&game_en, COLORREF(0x00E0E0E0), 15),
+                (&game_zh, COLORREF(0x00A8E9FF), 15),
+                (&game_py, COLORREF(0x008FD8FF), 14),
             ];
             // Chat chữ hiện ở khung riêng kiểu CS2-Echo cạnh vùng chat game,
             // khung này chỉ còn phụ đề giọng.
