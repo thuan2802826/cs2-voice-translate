@@ -534,11 +534,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let game_vi_row = if game_vi.is_empty() { String::new() } else { format!("Đồng đội: {game_vi}") };
             // Dòng mic luôn hiện nguyên văn anh đã nói để kiểm tra nghe nhầm.
             let vi_row = if vi.is_empty() { status.clone() } else { format!("Anh nói: {vi}") };
-            let mut rows: Vec<(&str, COLORREF, i32)> = vec![
+            let mic_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&vi_row, COLORREF(0x00C7C7C7), 16),
                 (&en, COLORREF(0x00FFFFFF), 19),
                 (&zh, COLORREF(0x00A8E9FF), 19),
                 (&py, COLORREF(0x008FD8FF), 15),
+            ];
+            let game_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&game_vi_row, COLORREF(0x0060D8FF), 16),
                 (&game_en, COLORREF(0x00E0E0E0), 15),
                 (&game_zh, COLORREF(0x00A8E9FF), 15),
@@ -548,7 +550,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             // khung này chỉ còn phụ đề giọng.
             let _ = (&chat, &chat_status);
             let mut y = 8;
-            for (text, color, size) in rows {
+            for (text, color, size) in mic_rows.into_iter().chain(
+                std::iter::once(("", COLORREF(0), 8)).chain(game_rows.into_iter())
+            ) {
                 if text.is_empty() { continue; }
                 let font = CreateFontW(-size, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(wide("Segoe UI").as_ptr()));
                 let old = SelectObject(hdc, font);
@@ -1214,7 +1218,9 @@ unsafe extern "system" fn quick_wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPAR
                 (status, COLORREF(0x00A8FFB0), 16),
             ];
             let mut y = 8;
-            for (text, color, size) in rows {
+            for (text, color, size) in mic_rows.into_iter().chain(
+                std::iter::once(("", COLORREF(0), 8)).chain(game_rows.into_iter())
+            ) {
                 if text.is_empty() {
                     continue;
                 }
@@ -1414,7 +1420,7 @@ fn main() {
         RegisterClassW(&wc);
         let sw = GetSystemMetrics(SM_CXSCREEN);
         let sh = GetSystemMetrics(SM_CYSCREEN);
-        let (w, h) = (820.min(sw - 40), 240);
+        let (w, h) = (820.min(sw - 40), 340);
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
             PCWSTR(class.as_ptr()), PCWSTR(wide("CS2 Live Translate").as_ptr()),
