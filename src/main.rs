@@ -508,11 +508,16 @@ fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match msg {
+        WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut ps);
+            let screen_dc = BeginPaint(hwnd, &mut ps);
             let mut rect = RECT::default();
             let _ = GetClientRect(hwnd, &mut rect);
+            // Vẽ vào bộ đệm rồi chép một lần, chữ không nháy.
+            let hdc = CreateCompatibleDC(screen_dc);
+            let bitmap = CreateCompatibleBitmap(screen_dc, rect.right, rect.bottom);
+            let old_bitmap = SelectObject(hdc, bitmap);
             let brush = CreateSolidBrush(COLORREF(0x00000000));
             FillRect(hdc, &rect, brush);
             let _ = DeleteObject(brush);
@@ -568,6 +573,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 SelectObject(hdc, old);
                 let _ = DeleteObject(font);
             }
+            let _ = BitBlt(screen_dc, 0, 0, rect.right, rect.bottom, hdc, 0, 0, SRCCOPY);
+            SelectObject(hdc, old_bitmap);
+            let _ = DeleteObject(bitmap);
+            let _ = DeleteDC(hdc);
             let _ = EndPaint(hwnd, &ps);
             LRESULT(0)
         }
