@@ -457,7 +457,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let _ = EndPaint(hwnd, &ps);
             LRESULT(0)
         }
-        WM_TIMER => { let _ = InvalidateRect(hwnd, None, false); LRESULT(0) }
+        WM_TIMER => {
+            // Thoát ra desktop là ẩn hẳn, chỉ hiện khi CS2 ở cửa sổ trước.
+            let show = foreground_is_cs2();
+            let _ = ShowWindow(hwnd, if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
+            if show { let _ = InvalidateRect(hwnd, None, false); }
+            LRESULT(0)
+        }
         WM_HOTKEY => {
             if w.0 as i32 == HOTKEY_ID {
                 toggle_quick();
@@ -591,9 +597,9 @@ unsafe extern "system" fn chat_wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARA
                 .unwrap()
                 .map(|t| t.elapsed() < std::time::Duration::from_secs(8))
                 .unwrap_or(false);
-            let show = *CS2_CHAT_OPEN.lock().unwrap()
-                || recent
-                || !*CHAT_LOCKED.lock().unwrap();
+            let show = !*CHAT_LOCKED.lock().unwrap()
+                || (foreground_is_cs2()
+                    && (*CS2_CHAT_OPEN.lock().unwrap() || recent));
             unsafe {
                 let _ = ShowWindow(hwnd, if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
                 if show {
