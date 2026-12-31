@@ -543,9 +543,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let vi_row = if source.is_empty() { status.clone() } else { format!("Anh nói: {source}") };
             let src_cjk = source.chars().filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c)).count();
             let src_vi = source.chars().filter(|c| "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ".contains(*c)).count();
-            let show_vi = src_cjk > 0;
-            let show_en = src_cjk == 0;
-            let show_zh = src_cjk == 0;
+            // Nói tiếng nào thì dịch 2 tiếng còn lại trong Việt/Anh/Trung.
+            let src_lang = if src_cjk > 0 { "zh" } else if src_vi > 0 { "vi" } else { "en" };
+            let show_vi = src_lang != "vi";
+            let show_en = src_lang != "en";
+            let show_zh = src_lang != "zh";
             let empty = String::new();
             let mic_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&vi_row, COLORREF(0x00C7C7C7), 16),
