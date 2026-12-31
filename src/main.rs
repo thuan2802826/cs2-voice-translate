@@ -38,6 +38,7 @@ struct Lines {
     chat_status: String,
     // Giọng trong game (đồng đội) dịch sang 3 dòng.
     source: String,
+    pending_source: String,
     game_vi: String,
     game_en: String,
     game_zh: String,
@@ -314,8 +315,24 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 {
                                     let mut l = lines.lock().unwrap();
                                     if kind == "mic-vi" {
-                                        if let Some(t) = &input_t { push(&mut l.source, t); }
-                                        if let Some(t) = &output_t { push(&mut l.vi, t); }
+                                        // Câu mới: giữ câu gốc cũ hiện tới khi bản dịch câu mới về mới thay.
+                                        if let Some(t) = &input_t {
+                                            let old_done = l.source.trim_end().ends_with(['.', '!', '?', '。', '？', '！']);
+                                            if old_done && !t.trim().is_empty() {
+                                                l.pending_source.push_str(t);
+                                            } else if !l.pending_source.is_empty() {
+                                                l.pending_source.push_str(t);
+                                            } else {
+                                                push(&mut l.source, t);
+                                            }
+                                        }
+                                        if let Some(t) = &output_t {
+                                            if !l.pending_source.is_empty() {
+                                                l.source = std::mem::take(&mut l.pending_source);
+                                                l.vi.clear(); l.en.clear(); l.zh.clear();
+                                            }
+                                            push(&mut l.vi, t);
+                                        }
                                     }
                                     if let Some(t) = &output_t {
                                         match kind {
