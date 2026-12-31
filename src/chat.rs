@@ -201,6 +201,8 @@ pub struct ChatConfig {
     pub chat_key_team: char,
     /// Dịch giọng trong game (đồng đội nói tiếng gì cũng sang Việt/Anh/Trung).
     pub game_voice: bool,
+    /// Model dịch giọng trực tiếp, đổi trong config.txt không cần build lại.
+    pub voice_model: String,
     /// Khung dịch chat riêng kiểu CS2-Echo, đè cạnh vùng chat game.
     /// x/y = vị trí góc trái trên (y=-1: tự đặt giữa màn hình lệch xuống),
     /// w/h = kích thước, font = cỡ chữ bản dịch, alpha = độ đậm nền 0-255.
@@ -229,6 +231,7 @@ impl Default for ChatConfig {
             chat_key_all: 'y',
             chat_key_team: 'u',
             game_voice: true,
+            voice_model: "gemini-4-live-translate".into(),
             chat_overlay_x: 12,
             chat_overlay_y: -1,
             chat_overlay_w: 430,
@@ -306,6 +309,7 @@ pub fn parse_config(text: &str) -> ChatConfig {
                 }
             }
             "game_voice" => cfg.game_voice = !matches!(v, "0" | "off" | "false" | "no"),
+            "voice_model" if !v.is_empty() => cfg.voice_model = v.trim_start_matches("models/").to_string(),
             _ => {}
         }
     }

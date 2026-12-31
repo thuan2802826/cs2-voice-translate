@@ -34,6 +34,9 @@ inplace_lang=en
 # Model Gemini dịch chat (key free dùng được).
 gemini_model=gemini-3.5-flash-lite
 
+# Model Gemini dịch giọng trực tiếp (đổi ở đây, không cần build lại).
+voice_model=gemini-4-live-translate
+
 # Gõ nhanh dịch để gửi: bấm Ctrl+Shift+T, gõ tiếng Việt, Tab đổi Anh/Trung,
 # F2 đổi All/Team, Enter dịch, Esc đóng.
 # send_mode=clipboard: dịch xong copy, anh vào chat CS2 dán Ctrl+V (mặc định, an toàn nhất).

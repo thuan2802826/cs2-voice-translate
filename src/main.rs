@@ -244,7 +244,7 @@ fn log_sentence(buf: &mut String, label: &str, chunk: &str) {
     }
 }
 
-async fn session(key: String, target: &'static str, mut rx: broadcast::Receiver<Vec<u8>>, lines: Arc<Mutex<Lines>>, kind: &'static str) {
+async fn session(key: String, model: String, target: &'static str, mut rx: broadcast::Receiver<Vec<u8>>, lines: Arc<Mutex<Lines>>, kind: &'static str) {
     let url = format!("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={key}");
     let mut in_buf = String::new();
     let mut out_buf = String::new();
@@ -253,7 +253,7 @@ async fn session(key: String, target: &'static str, mut rx: broadcast::Receiver<
             Ok((ws, _)) => {
                 let (mut write, mut read) = ws.split();
                 let setup = serde_json::json!({"setup":{
-                    "model":"models/gemini-4-live-translate",
+                    "model":format!("models/{model}"),
                     "generationConfig":{"responseModalities":["AUDIO"],
                         "translationConfig":{"targetLanguageCode":target,"echoTargetLanguage":true}},
                     "inputAudioTranscription":{}, "outputAudioTranscription":{},
@@ -1304,8 +1304,8 @@ fn main() {
         cfg.cs2_log = Some(std::path::PathBuf::from(p));
     }
     app_log(&format!(
-        "khoi dong: co_key={} model_chat={} dich_chat_sang={} own_name={}",
-        !key.is_empty(), cfg.gemini_model, cfg.target_lang, cfg.own_name
+        "khoi dong: co_key={} model_chat={} model_voice={} dich_chat_sang={} own_name={}",
+        !key.is_empty(), cfg.gemini_model, cfg.voice_model, cfg.target_lang, cfg.own_name
     ));
     *QUICK_CFG.lock().unwrap() = Some((
         key.clone(),
@@ -1315,6 +1315,7 @@ fn main() {
         cfg.chat_key_team,
     ));
     let game_voice = cfg.game_voice;
+    let voice_model = cfg.voice_model.clone();
     let chat_overlay = (
         cfg.chat_overlay_x, cfg.chat_overlay_y, cfg.chat_overlay_w,
         cfg.chat_overlay_h, cfg.chat_font, cfg.chat_alpha,
@@ -1350,16 +1351,16 @@ fn main() {
             rt.block_on(async move {
                 if game_voice {
                     tokio::join!(
-                        session(k1, "en", r1, l1, "mic-en"),
-                        session(k2, "zh-Hans", r2, l2, "mic-zh"),
-                        session(k3, "vi", r3, l3, "game-vi"),
-                        session(k4, "en", r4, l4, "game-en"),
-                        session(key, "zh-Hans", r5, l5, "game-zh"),
+                        session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
+                        session(k2, voice_model.clone(), "zh-Hans", r2, l2, "mic-zh"),
+                        session(k3, voice_model.clone(), "vi", r3, l3, "game-vi"),
+                        session(k4, voice_model.clone(), "en", r4, l4, "game-en"),
+                        session(key, voice_model.clone(), "zh-Hans", r5, l5, "game-zh"),
                     );
                 } else {
                     tokio::join!(
-                        session(k1, "en", r1, l1, "mic-en"),
-                        session(k2, "zh-Hans", r2, l2, "mic-zh"),
+                        session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
+                        session(k2, voice_model.clone(), "zh-Hans", r2, l2, "mic-zh"),
                     );
                 }
             });
