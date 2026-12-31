@@ -37,6 +37,7 @@ struct Lines {
     feed: Vec<ChatFeedItem>,
     chat_status: String,
     // Giọng trong game (đồng đội) dịch sang 3 dòng.
+    source: String,
     game_vi: String,
     game_en: String,
     game_zh: String,
@@ -313,6 +314,7 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 {
                                     let mut l = lines.lock().unwrap();
                                     if kind == "mic-vi" {
+                                        if let Some(t) = &input_t { push(&mut l.source, t); }
                                         if let Some(t) = &output_t { push(&mut l.vi, t); }
                                     }
                                     if let Some(t) = &output_t {
@@ -523,13 +525,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let _ = DeleteObject(brush);
             SetBkMode(hdc, TRANSPARENT);
             let lines = LINES.lock().unwrap().clone();
-            let (vi, en, zh, status, chat, chat_status, game_vi, game_en, game_zh) = match lines {
+            let (vi, en, zh, status, chat, chat_status, game_vi, game_en, game_zh, source) = match lines {
                 Some(l) => {
                     let l = l.lock().unwrap();
                     (
                         l.vi.clone(), l.en.clone(), l.zh.clone(), l.status.clone(),
                         l.chat.clone(), l.chat_status.clone(),
-                        l.game_vi.clone(), l.game_en.clone(), l.game_zh.clone(),
+                        l.game_vi.clone(), l.game_en.clone(), l.game_zh.clone(), l.source.clone(),
                     )
                 }
                 None => Default::default(),
@@ -538,12 +540,19 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let game_py = pinyin_of(&game_zh);
             let game_vi_row = if game_vi.is_empty() { String::new() } else { format!("Đồng đội: {game_vi}") };
             // Dòng mic luôn hiện nguyên văn anh đã nói để kiểm tra nghe nhầm.
-            let vi_row = if vi.is_empty() { status.clone() } else { format!("Anh nói: {vi}") };
+            let vi_row = if source.is_empty() { status.clone() } else { format!("Anh nói: {source}") };
+            let src_cjk = source.chars().filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c)).count();
+            let src_vi = source.chars().filter(|c| "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ".contains(*c)).count();
+            let show_vi = src_cjk > 0;
+            let show_en = src_cjk == 0;
+            let show_zh = src_cjk == 0;
+            let empty = String::new();
             let mic_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&vi_row, COLORREF(0x00C7C7C7), 16),
-                (&en, COLORREF(0x00FFFFFF), 19),
-                (&zh, COLORREF(0x00A8E9FF), 19),
-                (&py, COLORREF(0x008FD8FF), 15),
+                (if show_vi { &vi } else { &empty }, COLORREF(0x00FFFFFF), 19),
+                (if show_en { &en } else { &empty }, COLORREF(0x00FFFFFF), 19),
+                (if show_zh { &zh } else { &empty }, COLORREF(0x00A8E9FF), 19),
+                (if show_zh { &py } else { &empty }, COLORREF(0x008FD8FF), 15),
             ];
             let game_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&game_vi_row, COLORREF(0x0060D8FF), 16),
