@@ -62,10 +62,14 @@ pub fn log(msg: &str) {
     }
 }
 fn push(dst: &mut String, text: &str) {
+    // Câu cũ kết thúc rồi thì xóa, chỉ giữ câu đang nói.
+    let prev_done = dst.trim_end().ends_with(['.', '!', '?', '。', '？', '！']);
+    if prev_done && !text.trim().is_empty() {
+        dst.clear();
+    }
     dst.push_str(text);
-    // keep last ~220 chars, cut at sentence-ish boundary
-    if dst.chars().count() > 260 {
-        let cut: String = dst.chars().skip(dst.chars().count() - 220).collect();
+    if dst.chars().count() > 180 {
+        let cut: String = dst.chars().skip(dst.chars().count() - 150).collect();
         *dst = cut;
     }
 }
