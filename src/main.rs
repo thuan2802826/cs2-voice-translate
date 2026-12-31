@@ -578,7 +578,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let norm = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
             let mic_is_game = {
                 let a = norm(&source); let b = norm(&game_source);
-                a.len() > 8 && b.len() > 8 && (b.contains(&a[..a.len().min(24)]) || a.contains(&b[..b.len().min(24)]))
+                let ahead: String = a.chars().take(24).collect();
+                let bhead: String = b.chars().take(24).collect();
+                a.chars().count() > 8 && b.chars().count() > 8 && (b.contains(&ahead) || a.contains(&bhead))
             };
             let mic_rows: Vec<(&str, COLORREF, i32)> = if mic_is_game { vec![] } else { vec![
                 (&vi_row, COLORREF(0x00C7C7C7), 16),
