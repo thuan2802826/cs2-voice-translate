@@ -223,7 +223,7 @@ impl Default for ChatConfig {
             cs2_log: None,
             own_name: String::new(),
             target_lang: "vi".into(),
-            gemini_model: "gemini-2.5-flash-lite".into(),
+            gemini_model: "gemini-3.5-flash-lite".into(),
             chat_lines: 6,
             send_mode: "clipboard".into(),
             chat_key_all: 'y',

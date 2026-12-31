@@ -253,7 +253,7 @@ async fn session(key: String, target: &'static str, mut rx: broadcast::Receiver<
             Ok((ws, _)) => {
                 let (mut write, mut read) = ws.split();
                 let setup = serde_json::json!({"setup":{
-                    "model":"models/gemini-3.5-live-translate-preview",
+                    "model":"models/gemini-4-live-translate",
                     "generationConfig":{"responseModalities":["AUDIO"],
                         "translationConfig":{"targetLanguageCode":target,"echoTargetLanguage":true}},
                     "inputAudioTranscription":{}, "outputAudioTranscription":{},

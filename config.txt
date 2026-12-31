@@ -32,7 +32,7 @@ inplace_key=f9
 inplace_lang=en
 
 # Model Gemini dịch chat (key free dùng được).
-gemini_model=gemini-2.5-flash-lite
+gemini_model=gemini-3.5-flash-lite
 
 # Gõ nhanh dịch để gửi: bấm Ctrl+Shift+T, gõ tiếng Việt, Tab đổi Anh/Trung,
 # F2 đổi All/Team, Enter dịch, Esc đóng.
