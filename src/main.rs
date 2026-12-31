@@ -285,6 +285,11 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(),
                                 Message::Close(c) => {
                                     log(&format!("session {kind} {target} close: {c:?}"));
+                                    if format!("{c:?}").contains("API key not valid") {
+                                        lines.lock().unwrap().status =
+                                            "API key không đúng: kiểm tra lại key.txt, dán key Gemini từ AI Studio".into();
+                                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                                    }
                                     break;
                                 }
                                 _ => continue,
