@@ -1317,7 +1317,9 @@ fn main() {
         .or_else(|| std::fs::read_to_string(exe_dir.with_file_name("key.txt")).ok())
         .unwrap_or_default();
     // Chỉ lấy chuỗi key thật (chữ/số/-/_ dài), bỏ chữ hướng dẫn/dấu cách trong key.txt.
-    let key = key_raw.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+    // Key Gemini mới dạng AQ.xxx.yyy có dấu chấm, phải giữ nguyên cả key.
+    let key = key_raw.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+        .map(|t| t.trim_matches('.'))
         .filter(|t| t.len() >= 20)
         .max_by_key(|t| t.len())
         .unwrap_or("")
@@ -1329,8 +1331,8 @@ fn main() {
         cfg.cs2_log = Some(std::path::PathBuf::from(p));
     }
     app_log(&format!(
-        "khoi dong: co_key={} model_chat={} model_voice={} dich_chat_sang={} own_name={}",
-        !key.is_empty(), cfg.gemini_model, cfg.voice_model, cfg.target_lang, cfg.own_name
+        "khoi dong: co_key={} key_len={} model_chat={} model_voice={} dich_chat_sang={} own_name={}",
+        !key.is_empty(), key.len(), cfg.gemini_model, cfg.voice_model, cfg.target_lang, cfg.own_name
     ));
     *QUICK_CFG.lock().unwrap() = Some((
         key.clone(),
