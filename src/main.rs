@@ -1218,9 +1218,7 @@ unsafe extern "system" fn quick_wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPAR
                 (status, COLORREF(0x00A8FFB0), 16),
             ];
             let mut y = 8;
-            for (text, color, size) in mic_rows.into_iter().chain(
-                std::iter::once(("", COLORREF(0), 8)).chain(game_rows.into_iter())
-            ) {
+            for (text, color, size) in rows {
                 if text.is_empty() {
                     continue;
                 }
