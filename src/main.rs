@@ -563,7 +563,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let src_cjk = src_now.chars().filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c)).count();
             let src_vi = src_now.chars().filter(|c| "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵĂÂĐÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ".contains(*c)).count();
             // Nói tiếng nào thì dịch 2 tiếng còn lại trong Việt/Anh/Trung.
-            let src_lang = if src_cjk > 0 { "zh" } else if src_vi > 0 { "vi" } else { "en" };
+            let src_words: Vec<String> = src_now.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).map(|w| w.to_string()).collect();
+            let vi_words = src_words.iter().filter(|w| ["khong","dung","la","gi","vay","roi","di","nao","the","nay","anh","em","minh","ban","cho","voi","cua","mot","hai","ba","bon","nam","sau","bay","tam","chin","muoi","dau","sao","khi","neu","thi","ma","nha","nhi","day","do","kia","ay","oi","a","u","ok"].contains(&w.as_str())).count();
+            let en_words = src_words.iter().filter(|w| ["the","is","are","you","i","we","they","he","she","it","to","go","come","here","there","what","where","when","why","how","yes","no","okay","hello","thanks","please","push","rush","hold","wait","enemy","one","two","three"].contains(&w.as_str())).count();
+            let src_lang = if src_cjk > 0 { "zh" } else if src_vi > 0 || vi_words > en_words { "vi" } else { "en" };
             let show_vi = src_lang != "vi";
             let show_en = src_lang != "en";
             let show_zh = src_lang != "zh";
