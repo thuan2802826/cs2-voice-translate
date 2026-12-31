@@ -403,7 +403,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let hdc = BeginPaint(hwnd, &mut ps);
             let mut rect = RECT::default();
             let _ = GetClientRect(hwnd, &mut rect);
-            let brush = CreateSolidBrush(COLORREF(0x00101010));
+            let brush = CreateSolidBrush(COLORREF(0x00000000));
             FillRect(hdc, &rect, brush);
             let _ = DeleteObject(brush);
             SetBkMode(hdc, TRANSPARENT);
@@ -440,8 +440,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let mut y = 8;
             for (text, color, size) in rows {
                 if text.is_empty() { continue; }
-                let font = CreateFontW(-size, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(wide("Segoe UI").as_ptr()));
+                let font = CreateFontW(-size, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(wide("Segoe UI").as_ptr()));
                 let old = SelectObject(hdc, font);
+                SetTextColor(hdc, COLORREF(0x00202020));
+                let mut rs = RECT { left: 15, top: y + 1, right: rect.right - 13, bottom: y + size * 3 + 1 };
+                let mut ts = wide(text);
+                let _ = DrawTextW(hdc, &mut ts, &mut rs, DT_WORDBREAK | DT_LEFT);
                 SetTextColor(hdc, color);
                 let mut r = RECT { left: 14, top: y, right: rect.right - 14, bottom: y + size * 3 };
                 let mut t = wide(text);
@@ -1193,9 +1197,15 @@ fn main() {
     *LINES.lock().unwrap() = Some(lines.clone());
 
     let exe_dir = std::env::current_exe().unwrap();
-    let key = std::env::var("GEMINI_API_KEY").ok()
+    let key_raw = std::env::var("GEMINI_API_KEY").ok()
         .or_else(|| std::fs::read_to_string(exe_dir.with_file_name("key.txt")).ok())
-        .map(|k| k.trim().to_string()).unwrap_or_default();
+        .unwrap_or_default();
+    // Chỉ lấy chuỗi key thật (chữ/số/-/_ dài), bỏ chữ hướng dẫn/dấu cách trong key.txt.
+    let key = key_raw.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .filter(|t| t.len() >= 20)
+        .max_by_key(|t| t.len())
+        .unwrap_or("")
+        .to_string();
     let mut cfg = std::fs::read_to_string(exe_dir.with_file_name("config.txt"))
         .map(|t| parse_config(&t))
         .unwrap_or_default();
@@ -1280,15 +1290,15 @@ fn main() {
         RegisterClassW(&wc);
         let sw = GetSystemMetrics(SM_CXSCREEN);
         let sh = GetSystemMetrics(SM_CYSCREEN);
-        let (w, h) = (900.min(sw - 40), 540);
+        let (w, h) = (820.min(sw - 40), 240);
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
             PCWSTR(class.as_ptr()), PCWSTR(wide("CS2 Live Translate").as_ptr()),
             WS_POPUP | WS_VISIBLE,
-            (sw - w) / 2, sh - h - 60, w, h,
+            (sw - w) / 2, sh - h - 90, w, h,
             None, None, windows::Win32::Foundation::HINSTANCE(hinst.0), None,
         ).unwrap();
-        SetLayeredWindowAttributes(hwnd, COLORREF(0), 200, LWA_ALPHA).unwrap();
+        SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_COLORKEY).unwrap();
         SetTimer(hwnd, 1, 120, None);
 
         if cfg!(feature = "chat") {
