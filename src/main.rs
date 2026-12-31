@@ -303,11 +303,12 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 let output_t = sc.pointer("/outputTranscription/text").and_then(|x| x.as_str()).map(|s| s.to_string());
                                 {
                                     let mut l = lines.lock().unwrap();
-                                    if kind == "mic-en" {
-                                        if let Some(t) = &input_t { push(&mut l.vi, t); }
+                                    if kind == "mic-vi" {
+                                        if let Some(t) = &output_t { push(&mut l.vi, t); }
                                     }
                                     if let Some(t) = &output_t {
                                         match kind {
+                                            "mic-vi" => {}
                                             "mic-en" => push(&mut l.en, t),
                                             "mic-zh" => push(&mut l.zh, t),
                                             "game-vi" => push(&mut l.game_vi, t),
@@ -319,13 +320,14 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                 // Lưu log người nói: anh + đồng đội (chưa rõ ai, xem README).
                                 if let Some(t) = &input_t {
                                     match kind {
-                                        "mic-en" => log_sentence(&mut in_buf, "anh noi", t),
+                                        "mic-vi" => log_sentence(&mut in_buf, "anh noi (goc)", t),
                                         "game-vi" => log_sentence(&mut in_buf, "dong doi noi (goc)", t),
                                         _ => {}
                                     }
                                 }
                                 if let Some(t) = &output_t {
                                     match kind {
+                                        "mic-vi" => log_sentence(&mut out_buf, "anh -> VI", t),
                                         "mic-en" => log_sentence(&mut out_buf, "anh -> EN", t),
                                         "mic-zh" => log_sentence(&mut out_buf, "anh -> ZH", t),
                                         "game-vi" => log_sentence(&mut out_buf, "dong doi -> VI", t),
@@ -1365,10 +1367,12 @@ fn main() {
         let l3 = lines.clone(); let k3 = key.clone(); let r3 = gtx.subscribe();
         let l4 = lines.clone(); let k4 = key.clone(); let r4 = gtx.subscribe();
         let l5 = lines.clone(); let r5 = gtx.subscribe();
+        let l6 = lines.clone(); let k6 = key.clone(); let r6 = tx.subscribe();
         std::thread::spawn(move || {
             rt.block_on(async move {
                 if game_voice {
                     tokio::join!(
+                        session(k6, voice_model.clone(), "vi", r6, l6, "mic-vi"),
                         session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
                         session(k2, voice_model.clone(), "zh", r2, l2, "mic-zh"),
                         session(k3, voice_model.clone(), "vi", r3, l3, "game-vi"),
@@ -1377,6 +1381,7 @@ fn main() {
                     );
                 } else {
                     tokio::join!(
+                        session(k6, voice_model.clone(), "vi", r6, l6, "mic-vi"),
                         session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
                         session(k2, voice_model.clone(), "zh", r2, l2, "mic-zh"),
                     );
