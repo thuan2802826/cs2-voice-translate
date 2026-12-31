@@ -541,8 +541,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let game_vi_row = if game_vi.is_empty() { String::new() } else { format!("Đồng đội: {game_vi}") };
             // Dòng mic luôn hiện nguyên văn anh đã nói để kiểm tra nghe nhầm.
             let vi_row = if source.is_empty() { status.clone() } else { format!("Anh nói: {source}") };
-            let src_cjk = source.chars().filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c)).count();
-            let src_vi = source.chars().filter(|c| "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ".contains(*c)).count();
+            // Chỉ xét câu cuối đang nói, câu cũ khác tiếng không làm chậm nhận diện.
+            let src_now = source.rsplit(['.', '!', '?', '。', '？', '！']).next().unwrap_or(&source);
+            let src_cjk = src_now.chars().filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c)).count();
+            let src_vi = src_now.chars().filter(|c| "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵĂÂĐÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ".contains(*c)).count();
             // Nói tiếng nào thì dịch 2 tiếng còn lại trong Việt/Anh/Trung.
             let src_lang = if src_cjk > 0 { "zh" } else if src_vi > 0 { "vi" } else { "en" };
             let show_vi = src_lang != "vi";
