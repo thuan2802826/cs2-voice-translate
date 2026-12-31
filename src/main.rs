@@ -39,6 +39,7 @@ struct Lines {
     // Giọng trong game (đồng đội) dịch sang 3 dòng.
     source: String,
     pending_source: String,
+    game_source: String,
     game_vi: String,
     game_en: String,
     game_zh: String,
@@ -334,6 +335,9 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                                             push(&mut l.vi, t);
                                         }
                                     }
+                                    if kind == "game-vi" {
+                                        if let Some(t) = &input_t { push(&mut l.game_source, t); }
+                                    }
                                     if let Some(t) = &output_t {
                                         match kind {
                                             "mic-vi" => {}
@@ -542,13 +546,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let _ = DeleteObject(brush);
             SetBkMode(hdc, TRANSPARENT);
             let lines = LINES.lock().unwrap().clone();
-            let (vi, en, zh, status, chat, chat_status, game_vi, game_en, game_zh, source) = match lines {
+            let (vi, en, zh, status, chat, chat_status, game_vi, game_en, game_zh, source, game_source) = match lines {
                 Some(l) => {
                     let l = l.lock().unwrap();
                     (
                         l.vi.clone(), l.en.clone(), l.zh.clone(), l.status.clone(),
                         l.chat.clone(), l.chat_status.clone(),
-                        l.game_vi.clone(), l.game_en.clone(), l.game_zh.clone(), l.source.clone(),
+                        l.game_vi.clone(), l.game_en.clone(), l.game_zh.clone(), l.source.clone(), l.game_source.clone(),
                     )
                 }
                 None => Default::default(),
@@ -571,13 +575,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             let show_en = src_lang != "en";
             let show_zh = src_lang != "zh";
             let empty = String::new();
-            let mic_rows: Vec<(&str, COLORREF, i32)> = vec![
+            let norm = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+            let mic_is_game = {
+                let a = norm(&source); let b = norm(&game_source);
+                a.len() > 8 && b.len() > 8 && (b.contains(&a[..a.len().min(24)]) || a.contains(&b[..b.len().min(24)]))
+            };
+            let mic_rows: Vec<(&str, COLORREF, i32)> = if mic_is_game { vec![] } else { vec![
                 (&vi_row, COLORREF(0x00C7C7C7), 16),
                 (if show_vi { &vi } else { &empty }, COLORREF(0x00FFFFFF), 19),
                 (if show_en { &en } else { &empty }, COLORREF(0x00FFFFFF), 19),
                 (if show_zh { &zh } else { &empty }, COLORREF(0x00A8E9FF), 19),
                 (if show_zh { &py } else { &empty }, COLORREF(0x008FD8FF), 15),
-            ];
+            ] };
             let game_rows: Vec<(&str, COLORREF, i32)> = vec![
                 (&game_vi_row, COLORREF(0x0060D8FF), 16),
                 (&game_en, COLORREF(0x00E0E0E0), 15),
