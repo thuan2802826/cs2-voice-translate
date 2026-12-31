@@ -256,8 +256,7 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                     "model":format!("models/{model}"),
                     "generationConfig":{"responseModalities":["AUDIO"],
                         "translationConfig":{"targetLanguageCode":target,"echoTargetLanguage":true}},
-                    "inputAudioTranscription":{}, "outputAudioTranscription":{},
-                    "sessionResumption":{}, "contextWindowCompression":{"slidingWindow":{}}
+                    "inputAudioTranscription":{}, "outputAudioTranscription":{}
                 }}).to_string();
                 if write.send(Message::Text(setup.into())).await.is_err() { continue; }
                 log(&format!("session {kind} {target} connected"));
@@ -276,9 +275,28 @@ async fn session(key: String, model: String, target: &'static str, mut rx: broad
                             }
                         }
                         msg = read.next() => {
-                            let Some(Ok(msg)) = msg else { break };
-                            let text = match msg { Message::Text(t) => t.to_string(), Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(), _ => continue };
+                            let msg = match msg {
+                                Some(Ok(m)) => m,
+                                Some(Err(e)) => { log(&format!("session {kind} {target} read error: {e}")); break; }
+                                None => { log(&format!("session {kind} {target} closed by server")); break; }
+                            };
+                            let text = match msg {
+                                Message::Text(t) => t.to_string(),
+                                Message::Binary(b) => String::from_utf8_lossy(&b).into_owned(),
+                                Message::Close(c) => {
+                                    log(&format!("session {kind} {target} close: {c:?}"));
+                                    break;
+                                }
+                                _ => continue,
+                            };
                             let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+                            if v.get("setupComplete").is_some() {
+                                log(&format!("session {kind} {target} setupComplete"));
+                            }
+                            if let Some(err) = v.get("error") {
+                                log(&format!("session {kind} {target} error: {err}"));
+                                lines.lock().unwrap().status = format!("Lỗi Gemini: {err}");
+                            }
                             if v.get("goAway").is_some() { log(&format!("session {target} goAway, reconnecting")); break; }
                             if let Some(sc) = v.get("serverContent") {
                                 let input_t = sc.pointer("/inputTranscription/text").and_then(|x| x.as_str()).map(|s| s.to_string());
@@ -1352,15 +1370,15 @@ fn main() {
                 if game_voice {
                     tokio::join!(
                         session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
-                        session(k2, voice_model.clone(), "zh-Hans", r2, l2, "mic-zh"),
+                        session(k2, voice_model.clone(), "zh", r2, l2, "mic-zh"),
                         session(k3, voice_model.clone(), "vi", r3, l3, "game-vi"),
                         session(k4, voice_model.clone(), "en", r4, l4, "game-en"),
-                        session(key, voice_model.clone(), "zh-Hans", r5, l5, "game-zh"),
+                        session(key, voice_model.clone(), "zh", r5, l5, "game-zh"),
                     );
                 } else {
                     tokio::join!(
                         session(k1, voice_model.clone(), "en", r1, l1, "mic-en"),
-                        session(k2, voice_model.clone(), "zh-Hans", r2, l2, "mic-zh"),
+                        session(k2, voice_model.clone(), "zh", r2, l2, "mic-zh"),
                     );
                 }
             });
