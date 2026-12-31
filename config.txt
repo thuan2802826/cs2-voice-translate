@@ -1,0 +1,56 @@
+# Cấu hình CS2 Live Translate — để file này cạnh file exe.
+# Dòng bắt đầu bằng # là ghi chú, app bỏ qua.
+
+# Tên trong game của anh, để app bỏ qua tin nhắn của chính anh.
+# Ví dụ: own_name=Thuan
+own_name=
+
+# Ngôn ngữ dịch chat tới: vi = tiếng Việt, en = tiếng Anh, zh = tiếng Trung.
+target_lang=vi
+
+# Số tin chat gần nhất hiện trong khung dịch chat (1-10).
+chat_lines=6
+
+# Khung dịch chat riêng kiểu CS2-Echo đè cạnh vùng chat game, góc trái.
+# Ctrl+Shift+O mở khóa để kéo đặt vị trí, bấm lại để khóa (chuột xuyên qua).
+# chat_overlay_y=-1 là app tự đặt; muốn cố định thì ghi số pixel từ mép trên.
+# chat_alpha: độ đậm nền khung 0-255, càng nhỏ càng trong suốt.
+chat_overlay_x=12
+chat_overlay_y=-1
+chat_overlay_w=430
+chat_overlay_h=360
+chat_font=19
+chat_alpha=165
+
+# Dịch ngay khi nhập: gõ tiếng Việt thẳng trong ô chat CS2, bấm một nút này
+# là chữ biến thành bản dịch tại chỗ, chưa gửi, anh xem lại rồi Enter.
+# Phím ít dùng: f8 / f9 / f10 / scrolllock / pause / insert / home / end.
+inplace_key=f9
+
+# Ngôn ngữ dịch khi nhập và gõ nhanh: en = tiếng Anh, zh = tiếng Trung.
+# Đang chơi muốn đổi nhanh thì mở ô gõ nhanh Ctrl+Shift+T bấm Tab.
+inplace_lang=en
+
+# Model Gemini dịch chat (key free dùng được).
+gemini_model=gemini-2.5-flash-lite
+
+# Gõ nhanh dịch để gửi: bấm Ctrl+Shift+T, gõ tiếng Việt, Tab đổi Anh/Trung,
+# F2 đổi All/Team, Enter dịch, Esc đóng.
+# send_mode=clipboard: dịch xong copy, anh vào chat CS2 dán Ctrl+V (mặc định, an toàn nhất).
+# send_mode=cfg: dịch xong ghi message.cfg, anh bấm phím đã bind trong CS2 là gửi luôn.
+#   Muốn dùng cfg thì mở console CS2 gõ một lần: bind "p" "exec message"
+# send_mode=auto: kiểu Kysen, dịch xong app tự mở chat CS2, dán bản dịch, Enter gửi thẳng.
+#   App giả lập phím bấm, rủi ro cao hơn hai cách trên, chỉ gửi khi đúng cửa sổ CS2 ở trước.
+send_mode=clipboard
+
+# Phím mở chat trong CS2 cho send_mode=auto (mặc định game: y=all, u=team).
+chat_key_all=y
+chat_key_team=u
+
+# Dịch giọng trong game: đồng đội nói tiếng Nga/Trung/Anh... hiện phụ đề
+# Việt/Anh/Trung+pinyin. game_voice=0 để tắt, chỉ dịch mic của anh.
+game_voice=1
+
+# Đường dẫn console.log nếu app tự tìm không thấy (thường không cần).
+# Ví dụ: cs2_log=D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\csgo\console.log
+# cs2_log=

@@ -1,0 +1,5 @@
+target/
+key.txt
+*.log
+*.exe
+message.cfg
